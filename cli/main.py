@@ -19,11 +19,17 @@ from rich.tree import Tree
 from rich import box
 from rich.align import Align
 from rich.rule import Rule
+import os
+from dotenv import load_dotenv
 
 from tradingagents.graph.trading_graph import TradingAgentsGraph
 from tradingagents.default_config import DEFAULT_CONFIG
 from cli.models import AnalystType
 from cli.utils import *
+from database_utils import DatabaseManager, format_analysis_content
+
+# Load environment variables from .env file
+load_dotenv()
 
 console = Console()
 
@@ -99,7 +105,7 @@ class MessageBuffer:
             if content is not None:
                 latest_section = section
                 latest_content = content
-               
+
         if latest_section and latest_content:
             # Format the current section for display
             section_titles = {
@@ -157,12 +163,14 @@ class MessageBuffer:
         # Trading Team Reports
         if self.report_sections["trader_investment_plan"]:
             report_parts.append("## Trading Team Plan")
-            report_parts.append(f"{self.report_sections['trader_investment_plan']}")
+            report_parts.append(
+                f"{self.report_sections['trader_investment_plan']}")
 
         # Portfolio Management Decision
         if self.report_sections["final_trade_decision"]:
             report_parts.append("## Portfolio Management Decision")
-            report_parts.append(f"{self.report_sections['final_trade_decision']}")
+            report_parts.append(
+                f"{self.report_sections['final_trade_decision']}")
 
         self.final_report = "\n\n".join(report_parts) if report_parts else None
 
@@ -210,8 +218,10 @@ def update_display(layout, spinner_text=None):
         expand=True,  # Make table expand to fill available space
     )
     progress_table.add_column("Team", style="cyan", justify="center", width=20)
-    progress_table.add_column("Agent", style="green", justify="center", width=20)
-    progress_table.add_column("Status", style="yellow", justify="center", width=20)
+    progress_table.add_column("Agent", style="green",
+                              justify="center", width=20)
+    progress_table.add_column("Status", style="yellow",
+                              justify="center", width=20)
 
     # Group agents by team
     teams = {
@@ -266,7 +276,8 @@ def update_display(layout, spinner_text=None):
         progress_table.add_row("─" * 20, "─" * 20, "─" * 20, style="dim")
 
     layout["progress"].update(
-        Panel(progress_table, title="Progress", border_style="cyan", padding=(1, 2))
+        Panel(progress_table, title="Progress",
+              border_style="cyan", padding=(1, 2))
     )
 
     # Messages panel showing recent messages and tool calls
@@ -280,7 +291,8 @@ def update_display(layout, spinner_text=None):
         padding=(0, 1),  # Add some padding between columns
     )
     messages_table.add_column("Time", style="cyan", width=8, justify="center")
-    messages_table.add_column("Type", style="green", width=10, justify="center")
+    messages_table.add_column("Type", style="green",
+                              width=10, justify="center")
     messages_table.add_column(
         "Content", style="white", no_wrap=False, ratio=1
     )  # Make content column expand
@@ -307,13 +319,14 @@ def update_display(layout, spinner_text=None):
                     if item.get('type') == 'text':
                         text_parts.append(item.get('text', ''))
                     elif item.get('type') == 'tool_use':
-                        text_parts.append(f"[Tool: {item.get('name', 'unknown')}]")
+                        text_parts.append(
+                            f"[Tool: {item.get('name', 'unknown')}]")
                 else:
                     text_parts.append(str(item))
             content_str = ' '.join(text_parts)
         elif not isinstance(content_str, str):
             content_str = str(content)
-            
+
         # Truncate message content if too long
         if len(content_str) > 200:
             content_str = content_str[:197] + "..."
@@ -382,7 +395,8 @@ def update_display(layout, spinner_text=None):
         1 for content in message_buffer.report_sections.values() if content is not None
     )
 
-    stats_table = Table(show_header=False, box=None, padding=(0, 2), expand=True)
+    stats_table = Table(show_header=False, box=None,
+                        padding=(0, 2), expand=True)
     stats_table.add_column("Stats", justify="center")
     stats_table.add_row(
         f"Tool Calls: {tool_calls_count} | LLM Calls: {llm_calls_count} | Generated Reports: {reports_count}"
@@ -470,14 +484,15 @@ def get_user_selections():
         )
     )
     selected_llm_provider, backend_url = select_llm_provider()
-    
+
     # Step 6: Thinking agents
     console.print(
         create_question_box(
             "Step 6: Thinking Agents", "Select your thinking agents for analysis"
         )
     )
-    selected_shallow_thinker = select_shallow_thinking_agent(selected_llm_provider)
+    selected_shallow_thinker = select_shallow_thinking_agent(
+        selected_llm_provider)
     selected_deep_thinker = select_deep_thinking_agent(selected_llm_provider)
 
     return {
@@ -507,7 +522,8 @@ def get_analysis_date():
             # Validate date format and ensure it's not in the future
             analysis_date = datetime.datetime.strptime(date_str, "%Y-%m-%d")
             if analysis_date.date() > datetime.datetime.now().date():
-                console.print("[red]Error: Analysis date cannot be in the future[/red]")
+                console.print(
+                    "[red]Error: Analysis date cannot be in the future[/red]")
                 continue
             return date_str
         except ValueError:
@@ -708,9 +724,11 @@ def display_complete_report(final_state):
 
 def update_research_team_status(status):
     """Update status for all research team members and trader."""
-    research_team = ["Bull Researcher", "Bear Researcher", "Research Manager", "Trader"]
+    research_team = ["Bull Researcher",
+                     "Bear Researcher", "Research Manager", "Trader"]
     for agent in research_team:
         message_buffer.update_agent_status(agent, status)
+
 
 def extract_content_string(content):
     """Extract string content from various message formats."""
@@ -731,6 +749,7 @@ def extract_content_string(content):
     else:
         return str(content)
 
+
 def run_analysis():
     # First get all user selections
     selections = get_user_selections()
@@ -750,7 +769,8 @@ def run_analysis():
     )
 
     # Create result directory
-    results_dir = Path(config["results_dir"]) / selections["ticker"] / selections["analysis_date"]
+    results_dir = Path(config["results_dir"]) / \
+        selections["ticker"] / selections["analysis_date"]
     results_dir.mkdir(parents=True, exist_ok=True)
     report_dir = results_dir / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -759,17 +779,20 @@ def run_analysis():
 
     def save_message_decorator(obj, func_name):
         func = getattr(obj, func_name)
+
         @wraps(func)
         def wrapper(*args, **kwargs):
             func(*args, **kwargs)
             timestamp, message_type, content = obj.messages[-1]
-            content = content.replace("\n", " ")  # Replace newlines with spaces
+            # Replace newlines with spaces
+            content = content.replace("\n", " ")
             with open(log_file, "a") as f:
                 f.write(f"{timestamp} [{message_type}] {content}\n")
         return wrapper
-    
+
     def save_tool_call_decorator(obj, func_name):
         func = getattr(obj, func_name)
+
         @wraps(func)
         def wrapper(*args, **kwargs):
             func(*args, **kwargs)
@@ -781,6 +804,7 @@ def run_analysis():
 
     def save_report_section_decorator(obj, func_name):
         func = getattr(obj, func_name)
+
         @wraps(func)
         def wrapper(section_name, content):
             func(section_name, content)
@@ -792,9 +816,12 @@ def run_analysis():
                         f.write(content)
         return wrapper
 
-    message_buffer.add_message = save_message_decorator(message_buffer, "add_message")
-    message_buffer.add_tool_call = save_tool_call_decorator(message_buffer, "add_tool_call")
-    message_buffer.update_report_section = save_report_section_decorator(message_buffer, "update_report_section")
+    message_buffer.add_message = save_message_decorator(
+        message_buffer, "add_message")
+    message_buffer.add_tool_call = save_tool_call_decorator(
+        message_buffer, "add_tool_call")
+    message_buffer.update_report_section = save_report_section_decorator(
+        message_buffer, "update_report_section")
 
     # Now start the display layout
     layout = create_layout()
@@ -804,7 +831,8 @@ def run_analysis():
         update_display(layout)
 
         # Add initial messages
-        message_buffer.add_message("System", f"Selected ticker: {selections['ticker']}")
+        message_buffer.add_message(
+            "System", f"Selected ticker: {selections['ticker']}")
         message_buffer.add_message(
             "System", f"Analysis date: {selections['analysis_date']}"
         )
@@ -850,14 +878,15 @@ def run_analysis():
 
                 # Extract message content and type
                 if hasattr(last_message, "content"):
-                    content = extract_content_string(last_message.content)  # Use the helper function
+                    content = extract_content_string(
+                        last_message.content)  # Use the helper function
                     msg_type = "Reasoning"
                 else:
                     content = str(last_message)
                     msg_type = "System"
 
                 # Add message to buffer
-                message_buffer.add_message(msg_type, content)                
+                message_buffer.add_message(msg_type, content)
 
                 # If it's a tool call, add it to tool calls
                 if hasattr(last_message, "tool_calls"):
@@ -868,7 +897,8 @@ def run_analysis():
                                 tool_call["name"], tool_call["args"]
                             )
                         else:
-                            message_buffer.add_tool_call(tool_call.name, tool_call.args)
+                            message_buffer.add_tool_call(
+                                tool_call.name, tool_call.args)
 
                 # Update reports and agent status based on chunk content
                 # Analyst Team Reports
@@ -876,7 +906,8 @@ def run_analysis():
                     message_buffer.update_report_section(
                         "market_report", chunk["market_report"]
                     )
-                    message_buffer.update_agent_status("Market Analyst", "completed")
+                    message_buffer.update_agent_status(
+                        "Market Analyst", "completed")
                     # Set next analyst to in_progress
                     if "social" in selections["analysts"]:
                         message_buffer.update_agent_status(
@@ -887,7 +918,8 @@ def run_analysis():
                     message_buffer.update_report_section(
                         "sentiment_report", chunk["sentiment_report"]
                     )
-                    message_buffer.update_agent_status("Social Analyst", "completed")
+                    message_buffer.update_agent_status(
+                        "Social Analyst", "completed")
                     # Set next analyst to in_progress
                     if "news" in selections["analysts"]:
                         message_buffer.update_agent_status(
@@ -898,7 +930,8 @@ def run_analysis():
                     message_buffer.update_report_section(
                         "news_report", chunk["news_report"]
                     )
-                    message_buffer.update_agent_status("News Analyst", "completed")
+                    message_buffer.update_agent_status(
+                        "News Analyst", "completed")
                     # Set next analyst to in_progress
                     if "fundamentals" in selections["analysts"]:
                         message_buffer.update_agent_status(
@@ -927,10 +960,12 @@ def run_analysis():
                         # Keep all research team members in progress
                         update_research_team_status("in_progress")
                         # Extract latest bull response
-                        bull_responses = debate_state["bull_history"].split("\n")
+                        bull_responses = debate_state["bull_history"].split(
+                            "\n")
                         latest_bull = bull_responses[-1] if bull_responses else ""
                         if latest_bull:
-                            message_buffer.add_message("Reasoning", latest_bull)
+                            message_buffer.add_message(
+                                "Reasoning", latest_bull)
                             # Update research report with bull's latest analysis
                             message_buffer.update_report_section(
                                 "investment_plan",
@@ -942,10 +977,12 @@ def run_analysis():
                         # Keep all research team members in progress
                         update_research_team_status("in_progress")
                         # Extract latest bear response
-                        bear_responses = debate_state["bear_history"].split("\n")
+                        bear_responses = debate_state["bear_history"].split(
+                            "\n")
                         latest_bear = bear_responses[-1] if bear_responses else ""
                         if latest_bear:
-                            message_buffer.add_message("Reasoning", latest_bear)
+                            message_buffer.add_message(
+                                "Reasoning", latest_bear)
                             # Update research report with bear's latest analysis
                             message_buffer.update_report_section(
                                 "investment_plan",
@@ -984,7 +1021,8 @@ def run_analysis():
                         "trader_investment_plan", chunk["trader_investment_plan"]
                     )
                     # Set first risk analyst to in_progress
-                    message_buffer.update_agent_status("Risky Analyst", "in_progress")
+                    message_buffer.update_agent_status(
+                        "Risky Analyst", "in_progress")
 
                 # Risk Management Team - Handle Risk Debate State
                 if "risk_debate_state" in chunk and chunk["risk_debate_state"]:
@@ -1059,8 +1097,10 @@ def run_analysis():
                             f"### Portfolio Manager Decision\n{risk_state['judge_decision']}",
                         )
                         # Mark risk analysts as completed
-                        message_buffer.update_agent_status("Risky Analyst", "completed")
-                        message_buffer.update_agent_status("Safe Analyst", "completed")
+                        message_buffer.update_agent_status(
+                            "Risky Analyst", "completed")
+                        message_buffer.update_agent_status(
+                            "Safe Analyst", "completed")
                         message_buffer.update_agent_status(
                             "Neutral Analyst", "completed"
                         )
@@ -1088,7 +1128,8 @@ def run_analysis():
         # Update final report sections
         for section in message_buffer.report_sections.keys():
             if section in final_state:
-                message_buffer.update_report_section(section, final_state[section])
+                message_buffer.update_report_section(
+                    section, final_state[section])
 
         # Display the complete final report
         display_complete_report(final_state)
@@ -1099,6 +1140,550 @@ def run_analysis():
 @app.command()
 def analyze():
     run_analysis()
+
+
+@app.command()
+def run(
+    ticker_symbol: str = typer.Option(..., "--ticker-symbol",
+                                      "-t", help="Ticker symbol to analyze (e.g., SPY)"),
+    analytics_date: str = typer.Option(
+        "today", "--analytics-date", "-d", help="Analysis date in YYYY-MM-DD format or 'today'"),
+    analytics_team: str = typer.Option(
+        "all", "--analytics-team", "-a", help="Analytics team to use: market,social,news,fundamentals,all"),
+    research_depth: str = typer.Option(
+        "medium", "--research-depth", "-r", help="Research depth: shallow,medium,deep"),
+    llm_provider: str = typer.Option(
+        "openai", "--llm-provider", "-p", help="LLM provider: openai,anthropic,google,openrouter,ollama"),
+    shallow_thinker: str = typer.Option(
+        None, "--shallow-thinker", "-s", help="Quick-thinking LLM model name"),
+    deep_thinker: str = typer.Option(
+        None, "--deep-thinker", "-e", help="Deep-thinking LLM model name"),
+    debug: bool = typer.Option(False, "--debug", help="Enable debug mode"),
+    online_tools: bool = typer.Option(
+        True, "--online-tools", help="Enable online tools"),
+    max_debate_rounds: int = typer.Option(
+        None, "--max-debate-rounds", help="Maximum debate rounds"),
+    max_risk_discuss_rounds: int = typer.Option(
+        None, "--max-risk-discuss-rounds", help="Maximum risk discussion rounds"),
+):
+    """
+    Run TradingAgents analysis with command line options.
+
+    Example:
+        cli.main run --ticker-symbol SPY --analytics-date today --analytics-team all --research-depth deep
+        cli.main run --ticker-symbol NVDA --analytics-team market,news --research-depth medium
+    """
+    # Handle 'today' date
+    if analytics_date.lower() == "today":
+        analytics_date = datetime.datetime.now().strftime("%Y-%m-%d")
+
+    # Validate date format
+    try:
+        datetime.datetime.strptime(analytics_date, "%Y-%m-%d")
+    except ValueError:
+        console.print(
+            "[red]Error: Invalid date format. Please use YYYY-MM-DD[/red]")
+        raise typer.Exit(1)
+
+    # Parse analytics team
+    if analytics_team.lower() == "all":
+        selected_analysts = [AnalystType.MARKET, AnalystType.SOCIAL,
+                             AnalystType.NEWS, AnalystType.FUNDAMENTALS]
+    else:
+        team_mapping = {
+            "market": AnalystType.MARKET,
+            "social": AnalystType.SOCIAL,
+            "news": AnalystType.NEWS,
+            "fundamentals": AnalystType.FUNDAMENTALS
+        }
+        selected_analysts = []
+        for team in analytics_team.split(","):
+            team = team.strip().lower()
+            if team in team_mapping:
+                selected_analysts.append(team_mapping[team])
+            else:
+                console.print(
+                    f"[red]Error: Unknown analytics team '{team}'. Valid options: market,social,news,fundamentals[/red]")
+                raise typer.Exit(1)
+
+    if not selected_analysts:
+        console.print("[red]Error: No valid analytics teams selected[/red]")
+        raise typer.Exit(1)
+
+    # Parse research depth
+    depth_mapping = {
+        "shallow": 1,
+        "medium": 3,
+        "deep": 5
+    }
+    if research_depth.lower() not in depth_mapping:
+        console.print(
+            "[red]Error: Invalid research depth. Valid options: shallow,medium,deep[/red]")
+        raise typer.Exit(1)
+    research_depth_value = depth_mapping[research_depth.lower()]
+
+    # Set default models if not provided
+    if shallow_thinker is None:
+        shallow_thinker = get_default_shallow_thinker(llm_provider)
+    if deep_thinker is None:
+        deep_thinker = get_default_deep_thinker(llm_provider)
+
+    # Set debate rounds if not provided
+    if max_debate_rounds is None:
+        max_debate_rounds = research_depth_value
+    if max_risk_discuss_rounds is None:
+        max_risk_discuss_rounds = research_depth_value
+
+    # Create config
+    config = DEFAULT_CONFIG.copy()
+    config["max_debate_rounds"] = max_debate_rounds
+    config["max_risk_discuss_rounds"] = max_risk_discuss_rounds
+    config["quick_think_llm"] = shallow_thinker
+    config["deep_think_llm"] = deep_thinker
+    config["llm_provider"] = llm_provider.lower()
+    config["online_tools"] = online_tools
+
+    # Set backend URL based on provider
+    backend_urls = {
+        "openai": "https://api.openai.com/v1",
+        "anthropic": "https://api.anthropic.com/",
+        "google": "https://generativelanguage.googleapis.com/v1",
+        "openrouter": "https://openrouter.ai/api/v1",
+        "ollama": "http://localhost:11434/v1"
+    }
+    config["backend_url"] = backend_urls.get(
+        llm_provider.lower(), backend_urls["openai"])
+
+    # Display configuration
+    console.print(f"[green]Configuration:[/green]")
+    console.print(f"  Ticker: {ticker_symbol}")
+    console.print(f"  Date: {analytics_date}")
+    console.print(
+        f"  Analytics Team: {', '.join(analyst.value for analyst in selected_analysts)}")
+    console.print(
+        f"  Research Depth: {research_depth} ({research_depth_value} rounds)")
+    console.print(f"  LLM Provider: {llm_provider}")
+    console.print(f"  Shallow Thinker: {shallow_thinker}")
+    console.print(f"  Deep Thinker: {deep_thinker}")
+    console.print(f"  Debug Mode: {debug}")
+    console.print(f"  Online Tools: {online_tools}")
+
+    console.print()
+
+    # Run the analysis
+    run_analysis_with_config(
+        ticker_symbol,
+        analytics_date,
+        selected_analysts,
+        config,
+        debug
+    )
+
+
+def get_default_shallow_thinker(provider: str) -> str:
+    """Get default shallow thinking model for the provider."""
+    defaults = {
+        "openai": "gpt-4o-mini",
+        "anthropic": "claude-3-5-haiku-latest",
+        "google": "gemini-2.0-flash",
+        "openrouter": "meta-llama/llama-4-scout:free",
+        "ollama": "llama3.1"
+    }
+    return defaults.get(provider.lower(), "gpt-4o-mini")
+
+
+def get_default_deep_thinker(provider: str) -> str:
+    """Get default deep thinking model for the provider."""
+    defaults = {
+        "openai": "gpt-4o",
+        "anthropic": "claude-3-5-sonnet-latest",
+        "google": "gemini-2.0-flash",
+        "openrouter": "deepseek/deepseek-chat-v3-0324:free",
+        "ollama": "llama3.1"
+    }
+    return defaults.get(provider.lower(), "gpt-4o")
+
+
+def run_analysis_with_config(ticker: str, analysis_date: str, selected_analysts: list, config: dict, debug: bool = False):
+    """Run analysis with the given configuration."""
+    # Initialize the graph
+    graph = TradingAgentsGraph(
+        [analyst.value for analyst in selected_analysts],
+        config=config,
+        debug=debug
+    )
+
+    # Create result directory
+    results_dir = Path(config["results_dir"]) / ticker / analysis_date
+    results_dir.mkdir(parents=True, exist_ok=True)
+    report_dir = results_dir / "reports"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    log_file = results_dir / "message_tool.log"
+    log_file.touch(exist_ok=True)
+
+    def save_message_decorator(obj, func_name):
+        func = getattr(obj, func_name)
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            func(*args, **kwargs)
+            timestamp, message_type, content = obj.messages[-1]
+            # Replace newlines with spaces
+            content = content.replace("\n", " ")
+            with open(log_file, "a") as f:
+                f.write(f"{timestamp} [{message_type}] {content}\n")
+        return wrapper
+
+    def save_tool_call_decorator(obj, func_name):
+        func = getattr(obj, func_name)
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            func(*args, **kwargs)
+            timestamp, tool_name, args = obj.tool_calls[-1]
+            args_str = ", ".join(f"{k}={v}" for k, v in args.items())
+            with open(log_file, "a") as f:
+                f.write(f"{timestamp} [Tool Call] {tool_name}({args_str})\n")
+        return wrapper
+
+    def save_report_section_decorator(obj, func_name):
+        func = getattr(obj, func_name)
+
+        @wraps(func)
+        def wrapper(section_name, content):
+            func(section_name, content)
+            if section_name in obj.report_sections and obj.report_sections[section_name] is not None:
+                content = obj.report_sections[section_name]
+                if content:
+                    file_name = f"{section_name}.md"
+                    with open(report_dir / file_name, "w") as f:
+                        f.write(content)
+        return wrapper
+
+    message_buffer.add_message = save_message_decorator(
+        message_buffer, "add_message")
+    message_buffer.add_tool_call = save_tool_call_decorator(
+        message_buffer, "add_tool_call")
+    message_buffer.update_report_section = save_report_section_decorator(
+        message_buffer, "update_report_section")
+
+    # Now start the display layout
+    layout = create_layout()
+
+    with Live(layout, refresh_per_second=4) as live:
+        # Initial display
+        update_display(layout)
+
+        # Add initial messages
+        message_buffer.add_message("System", f"Selected ticker: {ticker}")
+        message_buffer.add_message("System", f"Analysis date: {analysis_date}")
+        message_buffer.add_message(
+            "System",
+            f"Selected analysts: {', '.join(analyst.value for analyst in selected_analysts)}",
+        )
+        update_display(layout)
+
+        # Reset agent statuses
+        for agent in message_buffer.agent_status:
+            message_buffer.update_agent_status(agent, "pending")
+
+        # Reset report sections
+        for section in message_buffer.report_sections:
+            message_buffer.report_sections[section] = None
+        message_buffer.current_report = None
+        message_buffer.final_report = None
+
+        # Update agent status to in_progress for the first analyst
+        first_analyst = f"{selected_analysts[0].value.capitalize()} Analyst"
+        message_buffer.update_agent_status(first_analyst, "in_progress")
+        update_display(layout)
+
+        # Create spinner text
+        spinner_text = f"Analyzing {ticker} on {analysis_date}..."
+        update_display(layout, spinner_text)
+
+        # Initialize state and get graph args
+        init_agent_state = graph.propagator.create_initial_state(
+            ticker, analysis_date)
+        args = graph.propagator.get_graph_args()
+
+        # Stream the analysis
+        trace = []
+        for chunk in graph.graph.stream(init_agent_state, **args):
+            if len(chunk["messages"]) > 0:
+                # Get the last message from the chunk
+                last_message = chunk["messages"][-1]
+
+                # Extract message content and type
+                if hasattr(last_message, "content"):
+                    content = extract_content_string(last_message.content)
+                    msg_type = "Reasoning"
+                else:
+                    content = str(last_message)
+                    msg_type = "System"
+
+                # Add message to buffer
+                message_buffer.add_message(msg_type, content)
+
+                # If it's a tool call, add it to tool calls
+                if hasattr(last_message, "tool_calls"):
+                    for tool_call in last_message.tool_calls:
+                        # Handle both dictionary and object tool calls
+                        if isinstance(tool_call, dict):
+                            message_buffer.add_tool_call(
+                                tool_call["name"], tool_call["args"]
+                            )
+                        else:
+                            message_buffer.add_tool_call(
+                                tool_call.name, tool_call.args)
+
+                # Update reports and agent status based on chunk content
+                # Analyst Team Reports
+                if "market_report" in chunk and chunk["market_report"]:
+                    message_buffer.update_report_section(
+                        "market_report", chunk["market_report"]
+                    )
+                    message_buffer.update_agent_status(
+                        "Market Analyst", "completed")
+                    # Set next analyst to in_progress
+                    if AnalystType.SOCIAL in selected_analysts:
+                        message_buffer.update_agent_status(
+                            "Social Analyst", "in_progress"
+                        )
+
+                if "sentiment_report" in chunk and chunk["sentiment_report"]:
+                    message_buffer.update_report_section(
+                        "sentiment_report", chunk["sentiment_report"]
+                    )
+                    message_buffer.update_agent_status(
+                        "Social Analyst", "completed")
+                    # Set next analyst to in_progress
+                    if AnalystType.NEWS in selected_analysts:
+                        message_buffer.update_agent_status(
+                            "News Analyst", "in_progress"
+                        )
+
+                if "news_report" in chunk and chunk["news_report"]:
+                    message_buffer.update_report_section(
+                        "news_report", chunk["news_report"]
+                    )
+                    message_buffer.update_agent_status(
+                        "News Analyst", "completed")
+                    # Set next analyst to in_progress
+                    if AnalystType.FUNDAMENTALS in selected_analysts:
+                        message_buffer.update_agent_status(
+                            "Fundamentals Analyst", "in_progress"
+                        )
+
+                if "fundamentals_report" in chunk and chunk["fundamentals_report"]:
+                    message_buffer.update_report_section(
+                        "fundamentals_report", chunk["fundamentals_report"]
+                    )
+                    message_buffer.update_agent_status(
+                        "Fundamentals Analyst", "completed"
+                    )
+                    # Set all research team members to in_progress
+                    update_research_team_status("in_progress")
+
+                # Research Team - Handle Investment Debate State
+                if (
+                    "investment_debate_state" in chunk
+                    and chunk["investment_debate_state"]
+                ):
+                    debate_state = chunk["investment_debate_state"]
+
+                    # Update Bull Researcher status and report
+                    if "bull_history" in debate_state and debate_state["bull_history"]:
+                        # Keep all research team members in progress
+                        update_research_team_status("in_progress")
+                        # Extract latest bull response
+                        bull_responses = debate_state["bull_history"].split(
+                            "\n")
+                        latest_bull = bull_responses[-1] if bull_responses else ""
+                        if latest_bull:
+                            message_buffer.add_message(
+                                "Reasoning", latest_bull)
+                            # Update research report with bull's latest analysis
+                            message_buffer.update_report_section(
+                                "investment_plan",
+                                f"### Bull Researcher Analysis\n{latest_bull}",
+                            )
+
+                    # Update Bear Researcher status and report
+                    if "bear_history" in debate_state and debate_state["bear_history"]:
+                        # Keep all research team members in progress
+                        update_research_team_status("in_progress")
+                        # Extract latest bear response
+                        bear_responses = debate_state["bear_history"].split(
+                            "\n")
+                        latest_bear = bear_responses[-1] if bear_responses else ""
+                        if latest_bear:
+                            message_buffer.add_message(
+                                "Reasoning", latest_bear)
+                            # Update research report with bear's latest analysis
+                            message_buffer.update_report_section(
+                                "investment_plan",
+                                f"{message_buffer.report_sections['investment_plan']}\n\n### Bear Researcher Analysis\n{latest_bear}",
+                            )
+
+                    # Update Research Manager status and final decision
+                    if (
+                        "judge_decision" in debate_state
+                        and debate_state["judge_decision"]
+                    ):
+                        # Keep all research team members in progress until final decision
+                        update_research_team_status("in_progress")
+                        message_buffer.add_message(
+                            "Reasoning",
+                            f"Research Manager: {debate_state['judge_decision']}",
+                        )
+                        # Update research report with final decision
+                        message_buffer.update_report_section(
+                            "investment_plan",
+                            f"{message_buffer.report_sections['investment_plan']}\n\n### Research Manager Decision\n{debate_state['judge_decision']}",
+                        )
+                        # Mark all research team members as completed
+                        update_research_team_status("completed")
+                        # Set first risk analyst to in_progress
+                        message_buffer.update_agent_status(
+                            "Risky Analyst", "in_progress"
+                        )
+
+                # Trading Team
+                if (
+                    "trader_investment_plan" in chunk
+                    and chunk["trader_investment_plan"]
+                ):
+                    message_buffer.update_report_section(
+                        "trader_investment_plan", chunk["trader_investment_plan"]
+                    )
+                    # Set first risk analyst to in_progress
+                    message_buffer.update_agent_status(
+                        "Risky Analyst", "in_progress")
+
+                # Risk Management Team - Handle Risk Debate State
+                if "risk_debate_state" in chunk and chunk["risk_debate_state"]:
+                    risk_state = chunk["risk_debate_state"]
+
+                    # Update Risky Analyst status and report
+                    if (
+                        "current_risky_response" in risk_state
+                        and risk_state["current_risky_response"]
+                    ):
+                        message_buffer.update_agent_status(
+                            "Risky Analyst", "in_progress"
+                        )
+                        message_buffer.add_message(
+                            "Reasoning",
+                            f"Risky Analyst: {risk_state['current_risky_response']}",
+                        )
+                        # Update risk report with risky analyst's latest analysis only
+                        message_buffer.update_report_section(
+                            "final_trade_decision",
+                            f"### Risky Analyst Analysis\n{risk_state['current_risky_response']}",
+                        )
+
+                    # Update Safe Analyst status and report
+                    if (
+                        "current_safe_response" in risk_state
+                        and risk_state["current_safe_response"]
+                    ):
+                        message_buffer.update_agent_status(
+                            "Safe Analyst", "in_progress"
+                        )
+                        message_buffer.add_message(
+                            "Reasoning",
+                            f"Safe Analyst: {risk_state['current_safe_response']}",
+                        )
+                        # Update risk report with safe analyst's latest analysis only
+                        message_buffer.update_report_section(
+                            "final_trade_decision",
+                            f"### Safe Analyst Analysis\n{risk_state['current_safe_response']}",
+                        )
+
+                    # Update Neutral Analyst status and report
+                    if (
+                        "current_neutral_response" in risk_state
+                        and risk_state["current_neutral_response"]
+                    ):
+                        message_buffer.update_agent_status(
+                            "Neutral Analyst", "in_progress"
+                        )
+                        message_buffer.add_message(
+                            "Reasoning",
+                            f"Neutral Analyst: {risk_state['current_neutral_response']}",
+                        )
+                        # Update risk report with neutral analyst's latest analysis only
+                        message_buffer.update_report_section(
+                            "final_trade_decision",
+                            f"### Neutral Analyst Analysis\n{risk_state['current_neutral_response']}",
+                        )
+
+                    # Update Portfolio Manager status and final decision
+                    if "judge_decision" in risk_state and risk_state["judge_decision"]:
+                        message_buffer.update_agent_status(
+                            "Portfolio Manager", "in_progress"
+                        )
+                        message_buffer.add_message(
+                            "Reasoning",
+                            f"Portfolio Manager: {risk_state['judge_decision']}",
+                        )
+                        # Update risk report with final decision only
+                        message_buffer.update_report_section(
+                            "final_trade_decision",
+                            f"### Portfolio Manager Decision\n{risk_state['judge_decision']}",
+                        )
+                        # Mark risk analysts as completed
+                        message_buffer.update_agent_status(
+                            "Risky Analyst", "completed")
+                        message_buffer.update_agent_status(
+                            "Safe Analyst", "completed")
+                        message_buffer.update_agent_status(
+                            "Neutral Analyst", "completed"
+                        )
+                        message_buffer.update_agent_status(
+                            "Portfolio Manager", "completed"
+                        )
+
+                # Update the display
+                update_display(layout)
+
+            trace.append(chunk)
+
+        # Get final state and decision
+        final_state = trace[-1]
+        decision = graph.process_signal(final_state["final_trade_decision"])
+
+        # Update all agent statuses to completed
+        for agent in message_buffer.agent_status:
+            message_buffer.update_agent_status(agent, "completed")
+
+        message_buffer.add_message(
+            "Analysis", f"Completed analysis for {analysis_date}"
+        )
+
+        # Update final report sections
+        for section in message_buffer.report_sections.keys():
+            if section in final_state:
+                message_buffer.update_report_section(
+                    section, final_state[section])
+
+        # Display the complete final report
+        display_complete_report(final_state)
+
+        # Save raw data to database
+        try:
+            db_manager = DatabaseManager()
+            formatted_content = format_analysis_content(
+                final_state, ticker, analysis_date)
+            record_id = db_manager.save_raw_data(
+                formatted_content, ticker, "trade_analytics_agent")
+            console.print(
+                f"[green]✅ Raw data saved to database with ID: {record_id}[/green]")
+        except Exception as e:
+            console.print(f"[red]❌ Error saving to database: {e}[/red]")
+
+        update_display(layout)
 
 
 if __name__ == "__main__":

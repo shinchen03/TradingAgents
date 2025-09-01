@@ -40,7 +40,8 @@ def get_finnhub_news(
     before = start_date - relativedelta(days=look_back_days)
     before = before.strftime("%Y-%m-%d")
 
-    result = get_data_in_range(ticker, before, curr_date, "news_data", DATA_DIR)
+    result = get_data_in_range(
+        ticker, before, curr_date, "news_data", DATA_DIR)
 
     if len(result) == 0:
         return ""
@@ -51,7 +52,8 @@ def get_finnhub_news(
             continue
         for entry in data:
             current_news = (
-                "### " + entry["headline"] + f" ({day})" + "\n" + entry["summary"]
+                "### " + entry["headline"] +
+                f" ({day})" + "\n" + entry["summary"]
             )
             combined_result += current_news + "\n\n"
 
@@ -79,7 +81,8 @@ def get_finnhub_company_insider_sentiment(
     before = date_obj - relativedelta(days=look_back_days)
     before = before.strftime("%Y-%m-%d")
 
-    data = get_data_in_range(ticker, before, curr_date, "insider_senti", DATA_DIR)
+    data = get_data_in_range(ticker, before, curr_date,
+                             "insider_senti", DATA_DIR)
 
     if len(data) == 0:
         return ""
@@ -120,7 +123,8 @@ def get_finnhub_company_insider_transactions(
     before = date_obj - relativedelta(days=look_back_days)
     before = before.strftime("%Y-%m-%d")
 
-    data = get_data_in_range(ticker, before, curr_date, "insider_trans", DATA_DIR)
+    data = get_data_in_range(ticker, before, curr_date,
+                             "insider_trans", DATA_DIR)
 
     if len(data) == 0:
         return ""
@@ -161,14 +165,17 @@ def get_simfin_balance_sheet(
     df = pd.read_csv(data_path, sep=";")
 
     # Convert date strings to datetime objects and remove any time components
-    df["Report Date"] = pd.to_datetime(df["Report Date"], utc=True).dt.normalize()
-    df["Publish Date"] = pd.to_datetime(df["Publish Date"], utc=True).dt.normalize()
+    df["Report Date"] = pd.to_datetime(
+        df["Report Date"], utc=True).dt.normalize()
+    df["Publish Date"] = pd.to_datetime(
+        df["Publish Date"], utc=True).dt.normalize()
 
     # Convert the current date to datetime and normalize
     curr_date_dt = pd.to_datetime(curr_date, utc=True).normalize()
 
     # Filter the DataFrame for the given ticker and for reports that were published on or before the current date
-    filtered_df = df[(df["Ticker"] == ticker) & (df["Publish Date"] <= curr_date_dt)]
+    filtered_df = df[(df["Ticker"] == ticker) & (
+        df["Publish Date"] <= curr_date_dt)]
 
     # Check if there are any available reports; if not, return a notification
     if filtered_df.empty:
@@ -176,7 +183,8 @@ def get_simfin_balance_sheet(
         return ""
 
     # Get the most recent balance sheet by selecting the row with the latest Publish Date
-    latest_balance_sheet = filtered_df.loc[filtered_df["Publish Date"].idxmax()]
+    latest_balance_sheet = filtered_df.loc[filtered_df["Publish Date"].idxmax(
+    )]
 
     # drop the SimFinID column
     latest_balance_sheet = latest_balance_sheet.drop("SimFinId")
@@ -208,14 +216,17 @@ def get_simfin_cashflow(
     df = pd.read_csv(data_path, sep=";")
 
     # Convert date strings to datetime objects and remove any time components
-    df["Report Date"] = pd.to_datetime(df["Report Date"], utc=True).dt.normalize()
-    df["Publish Date"] = pd.to_datetime(df["Publish Date"], utc=True).dt.normalize()
+    df["Report Date"] = pd.to_datetime(
+        df["Report Date"], utc=True).dt.normalize()
+    df["Publish Date"] = pd.to_datetime(
+        df["Publish Date"], utc=True).dt.normalize()
 
     # Convert the current date to datetime and normalize
     curr_date_dt = pd.to_datetime(curr_date, utc=True).normalize()
 
     # Filter the DataFrame for the given ticker and for reports that were published on or before the current date
-    filtered_df = df[(df["Ticker"] == ticker) & (df["Publish Date"] <= curr_date_dt)]
+    filtered_df = df[(df["Ticker"] == ticker) & (
+        df["Publish Date"] <= curr_date_dt)]
 
     # Check if there are any available reports; if not, return a notification
     if filtered_df.empty:
@@ -255,14 +266,17 @@ def get_simfin_income_statements(
     df = pd.read_csv(data_path, sep=";")
 
     # Convert date strings to datetime objects and remove any time components
-    df["Report Date"] = pd.to_datetime(df["Report Date"], utc=True).dt.normalize()
-    df["Publish Date"] = pd.to_datetime(df["Publish Date"], utc=True).dt.normalize()
+    df["Report Date"] = pd.to_datetime(
+        df["Report Date"], utc=True).dt.normalize()
+    df["Publish Date"] = pd.to_datetime(
+        df["Publish Date"], utc=True).dt.normalize()
 
     # Convert the current date to datetime and normalize
     curr_date_dt = pd.to_datetime(curr_date, utc=True).normalize()
 
     # Filter the DataFrame for the given ticker and for reports that were published on or before the current date
-    filtered_df = df[(df["Ticker"] == ticker) & (df["Publish Date"] <= curr_date_dt)]
+    filtered_df = df[(df["Ticker"] == ticker) & (
+        df["Publish Date"] <= curr_date_dt)]
 
     # Check if there are any available reports; if not, return a notification
     if filtered_df.empty:
@@ -331,7 +345,8 @@ def get_reddit_global_news(
     curr_date = datetime.strptime(before, "%Y-%m-%d")
 
     total_iterations = (start_date - curr_date).days + 1
-    pbar = tqdm(desc=f"Getting Global News on {start_date}", total=total_iterations)
+    pbar = tqdm(
+        desc=f"Getting Global News on {start_date}", total=total_iterations)
 
     while curr_date <= start_date:
         curr_date_str = curr_date.strftime("%Y-%m-%d")
@@ -576,10 +591,29 @@ def get_stockstats_indicator(
             online=online,
         )
     except Exception as e:
-        print(
-            f"Error getting stockstats indicator data for indicator {indicator} on {curr_date}: {e}"
-        )
-        return ""
+        error_msg = str(e)
+
+        # Handle specific JSON parsing errors
+        if "Expecting value: line 1 column 1 (char 0)" in error_msg:
+            print(
+                f"Failed to get ticker '{symbol}' reason: API returned empty or invalid response")
+            return f"Error: API returned empty response for {symbol}"
+
+        # Handle timezone errors
+        elif "No timezone found" in error_msg:
+            print(f"{symbol}: No timezone found, symbol may be delisted")
+            return f"Error: No timezone found for {symbol}, symbol may be delisted"
+
+        # Handle other specific errors
+        elif "No data returned" in error_msg:
+            print(
+                f"Failed to get ticker '{symbol}' reason: No data returned from API")
+            return f"Error: No data returned for {symbol}"
+
+        # Generic error handling
+        else:
+            print(f"Failed to get ticker '{symbol}' reason: {error_msg}")
+            return f"Error: {error_msg}"
 
     return str(indicator_value)
 

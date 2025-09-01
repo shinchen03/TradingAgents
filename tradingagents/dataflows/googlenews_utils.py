@@ -73,11 +73,27 @@ def getNewsData(query, start_date, end_date):
 
             for el in results_on_page:
                 try:
-                    link = el.find("a")["href"]
-                    title = el.select_one("div.MBeuO").get_text()
-                    snippet = el.select_one(".GI74Re").get_text()
-                    date = el.select_one(".LfVVr").get_text()
-                    source = el.select_one(".NUnG9d span").get_text()
+                    link_elem = el.find("a")
+                    if not link_elem or "href" not in link_elem.attrs:
+                        continue
+                    link = link_elem["href"]
+
+                    # Get title with null check
+                    title_elem = el.select_one("div.MBeuO")
+                    title = title_elem.get_text().strip() if title_elem else "No title available"
+
+                    # Get snippet with null check
+                    snippet_elem = el.select_one(".GI74Re")
+                    snippet = snippet_elem.get_text().strip() if snippet_elem else "No snippet available"
+
+                    # Get date with null check
+                    date_elem = el.select_one(".LfVVr")
+                    date = date_elem.get_text().strip() if date_elem else "No date available"
+
+                    # Get source with null check
+                    source_elem = el.select_one(".NUnG9d span")
+                    source = source_elem.get_text().strip() if source_elem else "No source available"
+
                     news_results.append(
                         {
                             "link": link,

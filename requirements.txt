@@ -1,4 +1,7 @@
 typing-extensions
+typer
+python-dotenv
+pymysql
 langchain-openai
 langchain-experimental
 pandas
