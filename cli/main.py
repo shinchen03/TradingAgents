@@ -1160,7 +1160,7 @@ def run(
         None, "--deep-thinker", "-e", help="Deep-thinking LLM model name"),
     debug: bool = typer.Option(False, "--debug", help="Enable debug mode"),
     online_tools: bool = typer.Option(
-        True, "--online-tools", help="Enable online tools"),
+        True, "--online-tools/--offline-tools", help="Enable online tools (default: True)"),
     max_debate_rounds: int = typer.Option(
         None, "--max-debate-rounds", help="Maximum debate rounds"),
     max_risk_discuss_rounds: int = typer.Option(

@@ -11,9 +11,27 @@ class DatabaseManager:
     def __init__(self, database_url=None):
         """Initialize database connection"""
         if database_url is None:
-            # Use environment variable or default to local SQLite
-            database_url = os.getenv(
-                'DATABASE_URL', 'sqlite:///trading_agents.db')
+            # Check for MySQL connection first, then fallback to SQLite
+            # Try to connect to MySQL server running in Docker container
+            try:
+                # Test MySQL connection
+                test_conn = pymysql.connect(
+                    host='localhost',
+                    port=3306,
+                    user='postuser',
+                    password='postpass',
+                    database='postdb',
+                    charset='utf8mb4',
+                    cursorclass=pymysql.cursors.DictCursor
+                )
+                test_conn.close()
+                # If successful, use MySQL
+                database_url = 'mysql+pymysql://postuser:postpass@localhost:3306/postdb'
+                print("✅ Connected to MySQL database in Docker container")
+            except Exception as e:
+                # Fallback to SQLite
+                database_url = os.getenv('DATABASE_URL', 'sqlite:///trading_agents.db')
+                print(f"⚠️  MySQL connection failed, using SQLite fallback: {e}")
 
         self.database_url = database_url
 
@@ -225,28 +243,14 @@ class DatabaseManager:
             raise
 
     def _save_raw_data_mysql(self, content: str, ticker_symbol: str, source: str) -> int:
-        """Save raw data to MySQL database"""
+        """Save raw data to MySQL database using raw SQL queries"""
         with self._get_mysql_connection() as conn:
             with conn.cursor() as cursor:
-                # Check if ticker_symbol column exists
-                cursor.execute(
-                    "SHOW COLUMNS FROM raw_data LIKE 'ticker_symbol'")
-                has_ticker_column = cursor.fetchone() is not None
-
-                if has_ticker_column:
-                    # Use the full table structure with ticker_symbol
-                    cursor.execute("""
-                        INSERT INTO raw_data (content, ticker_symbol, source, created_at)
-                        VALUES (%s, %s, %s, NOW())
-                    """, (content, ticker_symbol, source))
-                else:
-                    # Use existing table structure without ticker_symbol
-                    # Include ticker info in the source field
-                    enhanced_source = f"{source}_{ticker_symbol}"
-                    cursor.execute("""
-                        INSERT INTO raw_data (content, source, created_at)
-                        VALUES (%s, %s, NOW())
-                    """, (content, enhanced_source))
+                # Use raw SQL INSERT query - the table structure already has ticker_symbol column
+                cursor.execute("""
+                    INSERT INTO raw_data (content, ticker_symbol, source, created_at)
+                    VALUES (%s, %s, %s, NOW())
+                """, (content, ticker_symbol, source))
 
                 record_id = cursor.lastrowid
                 conn.commit()

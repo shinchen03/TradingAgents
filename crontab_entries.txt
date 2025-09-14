@@ -1,0 +1,14 @@
+# Automated Trading Analysis Cron Jobs
+# All times are in Japan Standard Time (JST)
+
+# SPY Analysis - Weekdays at 8:00 AM JST
+0 8 * * 1-5 /home/ec2-user/TradingAgents/automated_analysis.sh SPY
+
+# Bitcoin Analysis - Weekdays at 12:00 PM JST  
+0 12 * * 1-5 /home/ec2-user/TradingAgents/automated_analysis.sh BTC-USD
+
+# Japanese Stock Market Analysis - Weekdays at 4:00 PM JST
+0 16 * * 1-5 /home/ec2-user/TradingAgents/automated_analysis.sh NIKKEI
+
+# Log rotation to prevent log files from growing too large
+0 0 * * 0 find /home/ec2-user/TradingAgents -name "*.log" -size +100M -delete
