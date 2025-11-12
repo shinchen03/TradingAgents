@@ -1,0 +1,2 @@
+2025-10-01 03:25:54 | INFO     | TOOL_CALL | test_tool | Args: {} | 
+2025-10-01 03:25:54 | INFO     | TOOL_CALL | test_tool | Args: {} | Result: Tool completed successfully... | Duration: 0.00s | 

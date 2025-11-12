@@ -89,7 +89,7 @@ python -m cli.main run --ticker-symbol NVDA --research-depth deep
 #### OpenAI
 
 ```bash
-python -m cli.main run --ticker-symbol SPY --llm-provider openai --shallow-thinker gpt-4o-mini --deep-thinker gpt-4o
+python -m cli.main run --ticker-symbol SPY --llm-provider openai --shallow-thinker gpt-5-mini-2025-08-07 --deep-thinker gpt-5-2025-08-07
 ```
 
 #### Anthropic
@@ -140,8 +140,8 @@ If you don't specify `--shallow-thinker` or `--deep-thinker`, the CLI will autom
 
 ### OpenAI
 
-- Shallow: `gpt-4o-mini`
-- Deep: `gpt-4o`
+- Shallow: `gpt-5-mini-2025-08-07`
+- Deep: `gpt-5-2025-08-07`
 
 ### Anthropic
 

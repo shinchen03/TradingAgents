@@ -24,6 +24,7 @@ from dotenv import load_dotenv
 
 from tradingagents.graph.trading_graph import TradingAgentsGraph
 from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents.utils.debug_logger import debug_logger, DebugContext, log_agent_execution
 from cli.models import AnalystType
 from cli.utils import *
 from database_utils import DatabaseManager, format_analysis_content
@@ -751,31 +752,53 @@ def extract_content_string(content):
 
 
 def run_analysis():
-    # First get all user selections
-    selections = get_user_selections()
+    with DebugContext("CLI.run_analysis"):
+        debug_logger.info("Starting CLI analysis")
+        
+        # First get all user selections
+        debug_logger.info("Getting user selections")
+        selections = get_user_selections()
+        debug_logger.info("User selections obtained", 
+                        ticker=selections.get("ticker", "unknown"),
+                        analysts=len(selections.get("analysts", [])),
+                        research_depth=selections.get("research_depth", "unknown"))
 
-    # Create config with selected research depth
-    config = DEFAULT_CONFIG.copy()
-    config["max_debate_rounds"] = selections["research_depth"]
-    config["max_risk_discuss_rounds"] = selections["research_depth"]
-    config["quick_think_llm"] = selections["shallow_thinker"]
-    config["deep_think_llm"] = selections["deep_thinker"]
-    config["backend_url"] = selections["backend_url"]
-    config["llm_provider"] = selections["llm_provider"].lower()
+        # Create config with selected research depth
+        debug_logger.info("Creating configuration")
+        config = DEFAULT_CONFIG.copy()
+        config["max_debate_rounds"] = selections["research_depth"]
+        config["max_risk_discuss_rounds"] = selections["research_depth"]
+        config["quick_think_llm"] = selections["shallow_thinker"]
+        config["deep_think_llm"] = selections["deep_thinker"]
+        config["backend_url"] = selections["backend_url"]
+        config["llm_provider"] = selections["llm_provider"].lower()
+        
+        debug_logger.info("Configuration created", 
+                        max_debate_rounds=config["max_debate_rounds"],
+                        llm_provider=config["llm_provider"],
+                        deep_thinker=config["deep_think_llm"])
 
-    # Initialize the graph
-    graph = TradingAgentsGraph(
-        [analyst.value for analyst in selections["analysts"]], config=config, debug=True
-    )
+        # Initialize the graph
+        debug_logger.info("Initializing TradingAgentsGraph")
+        graph = TradingAgentsGraph(
+            [analyst.value for analyst in selections["analysts"]], config=config, debug=True
+        )
+        debug_logger.info("TradingAgentsGraph initialized successfully")
 
-    # Create result directory
-    results_dir = Path(config["results_dir"]) / \
-        selections["ticker"] / selections["analysis_date"]
-    results_dir.mkdir(parents=True, exist_ok=True)
-    report_dir = results_dir / "reports"
-    report_dir.mkdir(parents=True, exist_ok=True)
-    log_file = results_dir / "message_tool.log"
-    log_file.touch(exist_ok=True)
+        # Create result directory
+        debug_logger.info("Creating result directories")
+        results_dir = Path(config["results_dir"]) / \
+            selections["ticker"] / selections["analysis_date"]
+        results_dir.mkdir(parents=True, exist_ok=True)
+        report_dir = results_dir / "reports"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        log_file = results_dir / "message_tool.log"
+        log_file.touch(exist_ok=True)
+        
+        debug_logger.info("Result directories created", 
+                        results_dir=str(results_dir),
+                        report_dir=str(report_dir),
+                        log_file=str(log_file))
 
     def save_message_decorator(obj, func_name):
         func = getattr(obj, func_name)
@@ -864,14 +887,22 @@ def run_analysis():
         update_display(layout, spinner_text)
 
         # Initialize state and get graph args
+        debug_logger.info("Creating initial agent state")
         init_agent_state = graph.propagator.create_initial_state(
             selections["ticker"], selections["analysis_date"]
         )
         args = graph.propagator.get_graph_args()
+        debug_logger.info("Initial state created", state_keys=list(init_agent_state.keys()))
 
         # Stream the analysis
+        debug_logger.info("Starting analysis streaming")
         trace = []
+        chunk_count = 0
+        
         for chunk in graph.graph.stream(init_agent_state, **args):
+            chunk_count += 1
+            debug_logger.debug(f"Processing chunk {chunk_count}", 
+                             chunk_keys=list(chunk.keys()) if chunk else [])
             if len(chunk["messages"]) > 0:
                 # Get the last message from the chunk
                 last_message = chunk["messages"][-1]
@@ -1113,28 +1144,39 @@ def run_analysis():
 
             trace.append(chunk)
 
-        # Get final state and decision
-        final_state = trace[-1]
-        decision = graph.process_signal(final_state["final_trade_decision"])
+            # Get final state and decision
+            debug_logger.info("Analysis streaming completed", total_chunks=chunk_count)
+            final_state = trace[-1]
+            debug_logger.info("Final state obtained", state_keys=list(final_state.keys()))
+            
+            debug_logger.info("Processing final trade decision")
+            decision = graph.process_signal(final_state["final_trade_decision"])
+            debug_logger.log_decision("Final CLI Decision", decision, 
+                                    "Processed by signal processor",
+                                    ticker=selections["ticker"])
 
-        # Update all agent statuses to completed
-        for agent in message_buffer.agent_status:
-            message_buffer.update_agent_status(agent, "completed")
+            # Update all agent statuses to completed
+            debug_logger.info("Updating all agent statuses to completed")
+            for agent in message_buffer.agent_status:
+                message_buffer.update_agent_status(agent, "completed")
 
-        message_buffer.add_message(
-            "Analysis", f"Completed analysis for {selections['analysis_date']}"
-        )
+            message_buffer.add_message(
+                "Analysis", f"Completed analysis for {selections['analysis_date']}"
+            )
 
-        # Update final report sections
-        for section in message_buffer.report_sections.keys():
-            if section in final_state:
-                message_buffer.update_report_section(
-                    section, final_state[section])
+            # Update final report sections
+            debug_logger.info("Updating final report sections")
+            for section in message_buffer.report_sections.keys():
+                if section in final_state:
+                    message_buffer.update_report_section(
+                        section, final_state[section])
 
-        # Display the complete final report
-        display_complete_report(final_state)
+            # Display the complete final report
+            debug_logger.info("Displaying complete final report")
+            display_complete_report(final_state)
 
-        update_display(layout)
+            update_display(layout)
+            debug_logger.info("CLI analysis completed successfully")
 
 
 @app.command()
@@ -1283,25 +1325,25 @@ def run(
 def get_default_shallow_thinker(provider: str) -> str:
     """Get default shallow thinking model for the provider."""
     defaults = {
-        "openai": "gpt-4o-mini",
+        "openai": "gpt-5-mini-2025-08-07",
         "anthropic": "claude-3-5-haiku-latest",
         "google": "gemini-2.0-flash",
         "openrouter": "meta-llama/llama-4-scout:free",
         "ollama": "llama3.1"
     }
-    return defaults.get(provider.lower(), "gpt-4o-mini")
+    return defaults.get(provider.lower(), "gpt-5-mini-2025-08-07")
 
 
 def get_default_deep_thinker(provider: str) -> str:
     """Get default deep thinking model for the provider."""
     defaults = {
-        "openai": "gpt-4o",
+        "openai": "gpt-5-2025-08-07",
         "anthropic": "claude-3-5-sonnet-latest",
         "google": "gemini-2.0-flash",
         "openrouter": "deepseek/deepseek-chat-v3-0324:free",
         "ollama": "llama3.1"
     }
-    return defaults.get(provider.lower(), "gpt-4o")
+    return defaults.get(provider.lower(), "gpt-5-2025-08-07")
 
 
 def run_analysis_with_config(ticker: str, analysis_date: str, selected_analysts: list, config: dict, debug: bool = False):

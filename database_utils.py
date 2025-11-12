@@ -248,8 +248,8 @@ class DatabaseManager:
             with conn.cursor() as cursor:
                 # Use raw SQL INSERT query - the table structure already has ticker_symbol column
                 cursor.execute("""
-                    INSERT INTO raw_data (content, ticker_symbol, source, created_at)
-                    VALUES (%s, %s, %s, NOW())
+                    INSERT INTO raw_data (content, ticker_symbol, source, created_at, processed)
+                    VALUES (%s, %s, %s, NOW(), FALSE)
                 """, (content, ticker_symbol, source))
 
                 record_id = cursor.lastrowid
@@ -263,8 +263,8 @@ class DatabaseManager:
         with sqlite3.connect(self.database_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT INTO raw_data (content, ticker_symbol, source, created_at)
-                VALUES (?, ?, ?, datetime('now'))
+                INSERT INTO raw_data (content, ticker_symbol, source, created_at, processed)
+                VALUES (?, ?, ?, datetime('now'), 0)
             """, (content, ticker_symbol, source))
 
             record_id = cursor.lastrowid
